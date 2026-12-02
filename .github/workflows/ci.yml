@@ -1,0 +1,91 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  go:
+    name: Go (API)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: api
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Go
+        uses: actions/setup-go@v5
+        with:
+          go-version: '1.24'
+          cache-dependency-path: api/go.sum
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test with race detector
+        run: go test -race -v ./...
+
+      - name: Build binary
+        run: CGO_ENABLED=0 go build -o /dev/null ./cmd/main.go
+
+  python:
+    name: Python (Fetcher)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: fetcher
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup uv
+        uses: astral-sh/setup-uv@v4
+        with:
+          enable-cache: true
+          cache-dependency-glob: fetcher/uv.lock
+
+      - name: Install Python & dependencies
+        run: uv sync --frozen
+
+      - name: Lint with Ruff
+        run: uv tool run ruff check src
+
+      - name: Syntax check
+        run: uv run python -m py_compile src/fetcher/server.py
+
+  web:
+    name: Web (Frontend)
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Check JS syntax
+        run: |
+          for file in web/js/*.js; do
+            echo "Checking $file..."
+            node --check "$file"
+          done
+
+  docker:
+    name: Docker Build Check
+    runs-on: ubuntu-latest
+    needs: [go, python, web]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build images
+        run: docker compose build
