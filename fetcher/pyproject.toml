@@ -12,7 +12,6 @@ dependencies = [
 ]
 
 [project.scripts]
-f = "fetcher.main:main"
 server="fetcher.server:main"
 
 [build-system]

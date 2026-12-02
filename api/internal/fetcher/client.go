@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net"
 	"sync"
 	"time"
@@ -80,7 +81,7 @@ func (c *Client) call(ctx context.Context, req, resp any) error {
 		return fmt.Errorf("write body: %w", err)
 	}
 
-	if _, err := c.conn.Read(header); err != nil {
+	if _, err := io.ReadFull(c.conn, header); err != nil {
 		c.close()
 		return fmt.Errorf("read response header: %w", err)
 	}
@@ -91,7 +92,7 @@ func (c *Client) call(ctx context.Context, req, resp any) error {
 	}
 
 	buf := make([]byte, length)
-	if _, err := readFull(c.conn, buf); err != nil {
+	if _, err := io.ReadFull(c.conn, buf); err != nil {
 		c.close()
 		return fmt.Errorf("read response body: %w", err)
 	}
@@ -111,18 +112,6 @@ func (c *Client) call(ctx context.Context, req, resp any) error {
 		return fmt.Errorf("parse data: %w", err)
 	}
 	return nil
-}
-
-func readFull(conn net.Conn, buf []byte) (int, error) {
-	n := 0
-	for n < len(buf) {
-		nn, err := conn.Read(buf[n:])
-		if err != nil {
-			return n, err
-		}
-		n += nn
-	}
-	return n, nil
 }
 
 func (c *Client) GetRandomTrack(ctx context.Context) (*Track, error) {

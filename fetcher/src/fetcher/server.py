@@ -15,6 +15,8 @@ from mutagen import File
 from yandex_music import ClientAsync
 
 TEMP_DIR = os.getenv("TEMP_DIR", "/tmp")
+TEMP_FILE_TTL_SEC = int(os.getenv("TEMP_FILE_TTL_SEC", "3600"))
+TEMP_SWEEP_INTERVAL_SEC = int(os.getenv("TEMP_SWEEP_INTERVAL_SEC", "900"))
 SOCKET_PATH = os.getenv("FETCHER_SOCKET", "/tmp/random-radio-fetcher.sock")
 LIKES_TTL_SEC = int(os.getenv("LIKES_TTL_SEC", "600"))
 HISTORY_LIMIT = 20
@@ -92,7 +94,8 @@ class Fetcher:
             await self.refresh_likes()
 
     def _pick(self):
-        candidates = [t for t in self.likes if t.track_id not in self.history]
+        recent = set(self.history)
+        candidates = [t for t in self.likes if str(t.track_id) not in recent]
         if not candidates:
             candidates = self.likes
         return random.choice(candidates)
@@ -196,6 +199,34 @@ async def handle_client(
             pass
 
 
+def sweep_stale_temp_files(ttl_sec: int = TEMP_FILE_TTL_SEC) -> int:
+    tmp = Path(TEMP_DIR)
+    if not tmp.exists():
+        return 0
+    now = time.time()
+    removed = 0
+    for pattern in ("rr_raw_*", "rr_norm_*"):
+        for path in tmp.glob(pattern):
+            try:
+                if now - path.stat().st_mtime <= ttl_sec:
+                    continue
+                path.unlink(missing_ok=True)
+                removed += 1
+            except FileNotFoundError:
+                continue
+            except OSError as e:
+                print(f"temp sweep failed for {path}: {e}", file=sys.stderr)
+    return removed
+
+
+async def temp_sweeper_loop():
+    while True:
+        await asyncio.sleep(TEMP_SWEEP_INTERVAL_SEC)
+        removed = await asyncio.to_thread(sweep_stale_temp_files)
+        if removed:
+            print(f"temp sweep: removed {removed} stale file(s)", file=sys.stderr)
+
+
 def cleanup_temp_dir():
     tmp = Path(TEMP_DIR)
     if not tmp.exists():
@@ -232,12 +263,19 @@ async def _run(stop: asyncio.Future):
     )
     os.chmod(sock_path, 0o660)
 
+    sweeper = asyncio.create_task(temp_sweeper_loop())
+
     print(f"listening on {sock_path}", file=sys.stderr)
 
     try:
         async with server:
             await stop
     finally:
+        sweeper.cancel()
+        try:
+            await sweeper
+        except asyncio.CancelledError:
+            pass
         sock_path.unlink(missing_ok=True)
         print("fetcher stopped", file=sys.stderr)
 

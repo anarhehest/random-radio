@@ -223,7 +223,8 @@ func (s *State) RunLoop(ctx context.Context) {
 
 		select {
 		case prefetched = <-nextCh:
-		default:
+		case <-ctx.Done():
+			return
 		}
 	}
 }
