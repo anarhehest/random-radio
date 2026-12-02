@@ -1,4 +1,4 @@
-const CLIENT_ID = (window.crypto && crypto.randomUUID)
+export const CLIENT_ID = (window.crypto && crypto.randomUUID)
   ? crypto.randomUUID()
   : String(Math.random()).slice(2);
 const STREAM_URL = `/api/stream?cid=${encodeURIComponent(CLIENT_ID)}`;
@@ -8,6 +8,7 @@ const RECONNECT_MAX_MS = 8000;
 export function createStreamController({
   audio,
   onMetadata,
+  onReaction,
   onStatus,
   onPlaying,
   onBlocked,
@@ -118,6 +119,15 @@ export function createStreamController({
       handleInfo(JSON.parse(e.data));
     } catch (_) {}
   };
+
+  events.addEventListener('reaction', (e) => {
+    try {
+      const data = JSON.parse(e.data);
+      if (data && data.emoji && onReaction) {
+        onReaction(data.emoji);
+      }
+    } catch (_) {}
+  });
 
   return {
     play,

@@ -3,7 +3,8 @@ import { createEqualizer } from './equalizer.js';
 import { createProgressBar } from './progress.js';
 import { createHistoryList } from './history.js';
 import { copyTrackLabel } from './clipboard.js';
-import { createStreamController } from './stream.js';
+import { createReactionsController } from './reactions.js';
+import { createStreamController, CLIENT_ID } from './stream.js';
 
 const audio = document.getElementById('audio');
 const btnPlay = document.getElementById('play');
@@ -142,6 +143,12 @@ const historyList = createHistoryList({
   getCoverUrl,
 });
 
+const reactions = createReactionsController({
+  stageEl: document.getElementById('reactions-stage'),
+  barEl: document.getElementById('reactions-bar'),
+  clientId: CLIENT_ID,
+});
+
 function updateThumbnail(uri) {
   const url = getCoverUrl(uri);
   if (url) {
@@ -204,6 +211,7 @@ function renderMetadata(info, isSameTrack) {
 const stream = createStreamController({
   audio,
   onMetadata: renderMetadata,
+  onReaction: (emoji) => reactions.spawn(emoji),
   onStatus: setStatus,
   onPlaying: (playing) => {
     setPlayState(playing);

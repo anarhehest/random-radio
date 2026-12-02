@@ -1,23 +1,22 @@
 @media (max-width: 600px) {
   body {
-    place-items: start center;
-    align-content: start;
-    padding-top: max(16px, env(safe-area-inset-top));
-    padding-bottom: max(16px, env(safe-area-inset-bottom));
+    padding-top: max(12px, env(safe-area-inset-top));
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
   }
 
   .player-wrapper {
-    gap: 14px;
-    padding: 12px;
+    --card-size: min(88vw, 360px, 44svh);
+    gap: 10px;
+    padding: 0;
   }
 
   h1 {
-    font-size: 1.75rem;
+    font-size: clamp(1.35rem, 3svh, 1.75rem);
   }
 
   .player-card {
-    width: min(88vw, 360px);
-    padding: 18px;
+    width: min(88vw, 360px, 44svh);
+    padding: 16px;
     border-radius: 20px;
   }
 

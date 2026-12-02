@@ -26,9 +26,10 @@ func main() {
 
 	fetcherClient := fetcher.NewClient(socketPath)
 	radioState := radio.NewState(fetcherClient)
+	reactionHub := radio.NewReactionHub()
 	go radioState.RunLoop(appCtx)
 
-	radioHandler := handler.NewRadioHandler(radioState)
+	radioHandler := handler.NewRadioHandler(radioState, reactionHub)
 
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /health", func(w http.ResponseWriter, r *http.Request) {
@@ -38,6 +39,7 @@ func main() {
 	mux.HandleFunc("GET /api/stream", radioHandler.Stream)
 	mux.HandleFunc("GET /api/events", radioHandler.Events)
 	mux.HandleFunc("GET /api/now-playing", radioHandler.GetNowPlaying)
+	mux.HandleFunc("POST /api/react", radioHandler.React)
 
 	fileServer := http.FileServer(http.Dir(webDir))
 	mux.Handle("/", fileServer)

@@ -1,7 +1,9 @@
 .history-section {
-  width: min(90vw, 400px);
-  max-height: 220px;
-  padding: 14px;
+  width: var(--card-size);
+  flex: 0 1 auto;
+  min-height: 84px;
+  max-height: 230px;
+  padding: 12px 14px;
   border-radius: 20px;
   background: #ffffff08;
   backdrop-filter: blur(12px);

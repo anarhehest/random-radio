@@ -19,11 +19,12 @@ const (
 )
 
 type RadioHandler struct {
-	state *radio.State
+	state     *radio.State
+	reactions *radio.ReactionHub
 }
 
-func NewRadioHandler(state *radio.State) *RadioHandler {
-	return &RadioHandler{state: state}
+func NewRadioHandler(state *radio.State, reactions *radio.ReactionHub) *RadioHandler {
+	return &RadioHandler{state: state, reactions: reactions}
 }
 
 func (h *RadioHandler) GetNowPlaying(w http.ResponseWriter, r *http.Request) {
@@ -50,6 +51,9 @@ func (h *RadioHandler) Events(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("X-Accel-Buffering", "no")
 
 	ctx := r.Context()
+
+	reactionCh, unsubReactions := h.reactions.Subscribe()
+	defer unsubReactions()
 
 	sendPayload := func() bool {
 		payload, exists := h.state.Payload()
@@ -80,6 +84,18 @@ func (h *RadioHandler) Events(w http.ResponseWriter, r *http.Request) {
 			if !sendPayload() {
 				return
 			}
+		case ev, ok := <-reactionCh:
+			if !ok {
+				return
+			}
+			data, err := json.Marshal(ev)
+			if err != nil {
+				continue
+			}
+			if _, err := fmt.Fprintf(w, "event: reaction\ndata: %s\n\n", data); err != nil {
+				return
+			}
+			flusher.Flush()
 		case <-time.After(15 * time.Second):
 			if _, err := fmt.Fprintf(w, ": ping\n\n"); err != nil {
 				return
@@ -258,6 +274,34 @@ func (h *RadioHandler) Stream(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+}
+
+func (h *RadioHandler) React(w http.ResponseWriter, r *http.Request) {
+	var body struct {
+		Emoji string `json:"emoji"`
+		CID   string `json:"cid"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1024)).Decode(&body); err != nil {
+		http.Error(w, "bad request", http.StatusBadRequest)
+		return
+	}
+
+	if !radio.AllowedReactions[body.Emoji] {
+		http.Error(w, "unsupported emoji", http.StatusBadRequest)
+		return
+	}
+
+	clientKey := body.CID
+	if clientKey == "" {
+		clientKey = r.RemoteAddr
+	}
+
+	if !h.reactions.Publish(clientKey, body.Emoji) {
+		w.WriteHeader(http.StatusTooManyRequests)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func randomID() string {
