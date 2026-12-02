@@ -187,7 +187,6 @@ function renderMetadata(info, isSameTrack) {
       });
       navigator.mediaSession.setActionHandler('play', () => stream.play());
       navigator.mediaSession.setActionHandler('pause', () => stream.stop());
-      navigator.mediaSession.setActionHandler('nexttrack', () => skipTrack());
     }
 
     if (progressBar && typeof info.duration_seconds === 'number') {

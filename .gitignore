@@ -84,7 +84,7 @@ ipython_config.py
 .python-version
 
 
-uv.lock
+# uv.lock
 
 .pdm.toml
 .pdm-python

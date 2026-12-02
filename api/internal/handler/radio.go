@@ -1,6 +1,7 @@
 package handler
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
@@ -11,7 +12,11 @@ import (
 	"github.com/anarhehest/random-radio/internal/radio"
 )
 
-const chunkSize = 16 * 1024
+const (
+	chunkSize       = 16 * 1024
+	framesPerBatch  = 10
+	preRollDuration = 2500 * time.Millisecond
+)
 
 type RadioHandler struct {
 	state *radio.State
@@ -84,6 +89,66 @@ func (h *RadioHandler) Events(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+func (h *RadioHandler) streamRawFallback(
+	ctx context.Context,
+	w http.ResponseWriter,
+	flusher http.Flusher,
+	snap radio.Snapshot,
+	isFirstTrack bool,
+) bool {
+	audio := snap.Track.Audio
+	duration := snap.Track.DurationSeconds
+	if len(audio) == 0 || duration <= 0 {
+		return true
+	}
+
+	rate := float64(len(audio)) / duration
+	offset := 0
+
+	if isFirstTrack {
+		elapsed := time.Since(snap.StartedAt) - preRollDuration
+		if elapsed > 0 {
+			offset = int(elapsed.Seconds() * rate)
+			if offset >= len(audio) {
+				return true
+			}
+		}
+	}
+
+	for offset < len(audio) {
+		if ctx.Err() != nil {
+			return false
+		}
+
+		end := offset + chunkSize
+		if end > len(audio) {
+			end = len(audio)
+		}
+
+		trackProgress := time.Duration(float64(offset) / rate * float64(time.Second))
+		targetTime := snap.StartedAt.Add(trackProgress)
+
+		if now := time.Now(); now.Before(targetTime) {
+			timer := time.NewTimer(targetTime.Sub(now))
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				return false
+			case <-timer.C:
+			}
+		}
+
+		if _, err := w.Write(audio[offset:end]); err != nil {
+			return false
+		}
+		flusher.Flush()
+
+		offset = end
+	}
+
+	return true
+}
+
 func (h *RadioHandler) Stream(w http.ResponseWriter, r *http.Request) {
 	flusher, ok := w.(http.Flusher)
 	if !ok {
@@ -115,56 +180,68 @@ func (h *RadioHandler) Stream(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Access-Control-Allow-Origin", "*")
 
 	ctx := r.Context()
-	currentSession := snap.SessionID
-	currentTrack := snap.Track
-	offset := snap.StartOffset
-	sendAt := time.Now()
+	isFirstTrack := true
 
 	for {
-		audio := currentTrack.Audio
-		rate := float64(len(audio)) / currentTrack.DurationSeconds
+		track := snap.Track
+		frames := track.Frames
 
-		for offset < len(audio) {
-			if ctx.Err() != nil {
+		if len(frames) == 0 {
+			if !h.streamRawFallback(ctx, w, flusher, snap, isFirstTrack) {
 				return
 			}
-
-			end := offset + chunkSize
-			if end > len(audio) {
-				end = len(audio)
-			}
-			chunk := audio[offset:end]
-			offset = end
-
-			now := time.Now()
-			if now.Before(sendAt) {
-				timer := time.NewTimer(sendAt.Sub(now))
-				select {
-				case <-ctx.Done():
-					timer.Stop()
-					return
-				case <-timer.C:
+		} else {
+			startIdx := 0
+			if isFirstTrack {
+				elapsed := time.Since(snap.StartedAt)
+				startTarget := elapsed - preRollDuration
+				if startTarget < 0 {
+					startTarget = 0
 				}
-				now = time.Now()
+				startIdx = radio.FindFrameIndex(frames, startTarget)
 			}
 
-			if _, err := w.Write(chunk); err != nil {
-				return
-			}
-			flusher.Flush()
+			for i := startIdx; i < len(frames); i += framesPerBatch {
+				if ctx.Err() != nil {
+					return
+				}
 
-			chunkDuration := time.Duration(float64(len(chunk)) / rate * float64(time.Second))
-			sendAt = sendAt.Add(chunkDuration)
+				endIdx := i + framesPerBatch
+				if endIdx > len(frames) {
+					endIdx = len(frames)
+				}
+
+				firstFrame := frames[i]
+				lastFrame := frames[endIdx-1]
+
+				targetTime := snap.StartedAt.Add(firstFrame.Timestamp)
+				if now := time.Now(); now.Before(targetTime) {
+					timer := time.NewTimer(targetTime.Sub(now))
+					select {
+					case <-ctx.Done():
+						timer.Stop()
+						return
+					case <-timer.C:
+					}
+				}
+
+				chunk := track.Audio[firstFrame.Offset : lastFrame.Offset+lastFrame.Length]
+				if _, err := w.Write(chunk); err != nil {
+					return
+				}
+				flusher.Flush()
+			}
 		}
+
+		isFirstTrack = false
 
 		for {
 			if ctx.Err() != nil {
 				return
 			}
 			nextSnap := h.state.CurrentSnapshot()
-			if nextSnap.SessionID != currentSession {
-				currentSession = nextSnap.SessionID
-				currentTrack = nextSnap.Track
+			if nextSnap.SessionID != snap.SessionID {
+				snap = nextSnap
 				break
 			}
 
@@ -173,15 +250,13 @@ func (h *RadioHandler) Stream(w http.ResponseWriter, r *http.Request) {
 			case <-ctx.Done():
 				return
 			case <-changedCh:
-			case <-time.After(1 * time.Second):
+			case <-time.After(100 * time.Millisecond):
 			}
 		}
 
-		if currentTrack == nil {
+		if snap.Track == nil {
 			return
 		}
-		offset = 0
-		sendAt = time.Now()
 	}
 }
 

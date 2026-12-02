@@ -22,6 +22,7 @@ type Track struct {
 	Codec           string
 	DurationSeconds float64
 	Audio           []byte
+	Frames          []Frame
 }
 
 type HistoryEntry struct {
@@ -44,9 +45,9 @@ type TrackPayload struct {
 }
 
 type Snapshot struct {
-	SessionID   string
-	Track       *Track
-	StartOffset int
+	SessionID string
+	Track     *Track
+	StartedAt time.Time
 }
 
 type State struct {
@@ -146,21 +147,10 @@ func (s *State) CurrentSnapshot() Snapshot {
 		return Snapshot{}
 	}
 
-	elapsed := s.elapsedLocked()
-	offset := 0
-	if s.current.DurationSeconds > 0 && elapsed > 0 {
-		ratio := elapsed / s.current.DurationSeconds
-		if ratio >= 1.0 {
-			offset = len(s.current.Audio)
-		} else {
-			offset = int(float64(len(s.current.Audio)) * ratio)
-		}
-	}
-
 	return Snapshot{
-		SessionID:   s.sessionID,
-		Track:       s.current,
-		StartOffset: offset,
+		SessionID: s.sessionID,
+		Track:     s.current,
+		StartedAt: s.startedAt,
 	}
 }
 
@@ -224,7 +214,6 @@ func (s *State) RunLoop(ctx context.Context) {
 		}()
 
 		waitDur := time.Duration(track.DurationSeconds * float64(time.Second))
-		waitDur += 250 * time.Millisecond
 
 		select {
 		case <-ctx.Done():
@@ -257,6 +246,12 @@ func (s *State) fetchNextTrack(ctx context.Context) (*Track, error) {
 		return nil, fmt.Errorf("read audio file: %w", err)
 	}
 
+	frames, exactDuration := ParseMP3Frames(audioBytes)
+	durationSec := float64(meta.DurationMs) / 1000.0
+	if exactDuration > 0 {
+		durationSec = exactDuration.Seconds()
+	}
+
 	return &Track{
 		ID:              meta.ID,
 		Title:           meta.Title,
@@ -264,7 +259,8 @@ func (s *State) fetchNextTrack(ctx context.Context) (*Track, error) {
 		CoverURI:        meta.CoverURI,
 		BitrateKbps:     meta.BitrateKbps,
 		Codec:           meta.Codec,
-		DurationSeconds: float64(meta.DurationMs) / 1000.0,
+		DurationSeconds: durationSec,
 		Audio:           audioBytes,
+		Frames:          frames,
 	}, nil
 }

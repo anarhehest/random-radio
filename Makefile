@@ -36,7 +36,6 @@ clean:
 
 help:
 	@echo "Available commands:"
-	@echo "  make dev       — run locally (Go + Python socket server)"
 	@echo "  make up        — start containers in background"
 	@echo "  make down      — stop containers"
 	@echo "  make logs      — follow container logs"
