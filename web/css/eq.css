@@ -1,0 +1,149 @@
+.eq-toggle {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 3;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 28px;
+  padding: 0;
+  border-radius: 999px;
+  background: #0000004d;
+  backdrop-filter: blur(8px);
+  border: 1px solid #ffffff1a;
+  font-size: 0.85rem;
+  color: #fff;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s;
+}
+
+.eq-toggle:hover {
+  background: #0000007a;
+}
+
+.eq-toggle--active {
+  border-color: #6B89A5;
+  background: #6B89A533;
+}
+
+.eq-popover {
+  position: absolute;
+  top: 52px;
+  left: 16px;
+  right: 16px;
+  z-index: 4;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: #161616eb;
+  backdrop-filter: blur(18px);
+  border: 1px solid #ffffff1f;
+  box-shadow: 0 12px 32px #000b;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  animation: eqFadeIn 0.16s ease-out;
+}
+
+.eq-popover[hidden] {
+  display: none;
+}
+
+@keyframes eqFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.eq-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: #ffffffd9;
+}
+
+.eq-reset {
+  background: #ffffff12;
+  border: 0;
+  padding: 3px 10px;
+  border-radius: 999px;
+  font: inherit;
+  font-size: 0.74rem;
+  color: #ffffffbf;
+  cursor: pointer;
+  transition: background 0.15s, color 0.15s;
+}
+
+.eq-reset:hover {
+  background: #ffffff24;
+  color: #fff;
+}
+
+.eq-presets {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+
+.eq-presets button {
+  background: #ffffff0d;
+  border: 1px solid #ffffff14;
+  padding: 5px 0;
+  border-radius: 8px;
+  font: inherit;
+  font-size: 0.74rem;
+  font-weight: 500;
+  color: #ffffffbf;
+  cursor: pointer;
+  transition: background 0.15s, border-color 0.15s, color 0.15s;
+}
+
+.eq-presets button:hover {
+  background: #ffffff1a;
+  color: #fff;
+}
+
+.eq-presets button.is-selected {
+  background: #6B89A540;
+  border-color: #6B89A5;
+  color: #fff;
+}
+
+.eq-bands {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.eq-band {
+  display: grid;
+  grid-template-columns: 48px 1fr 44px;
+  align-items: center;
+  gap: 10px;
+  font-size: 0.8rem;
+}
+
+.eq-label {
+  color: #ffffffbf;
+  font-weight: 500;
+}
+
+.eq-band input[type="range"] {
+  width: 100%;
+  accent-color: #6B89A5;
+}
+
+.eq-val {
+  text-align: right;
+  font-size: 0.74rem;
+  font-variant-numeric: tabular-nums;
+  color: #ffffff8c;
+}

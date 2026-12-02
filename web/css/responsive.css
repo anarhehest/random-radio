@@ -1,0 +1,71 @@
+@media (max-width: 600px) {
+  body {
+    place-items: start center;
+    align-content: start;
+    padding-top: max(16px, env(safe-area-inset-top));
+    padding-bottom: max(16px, env(safe-area-inset-bottom));
+  }
+
+  .player-wrapper {
+    gap: 14px;
+    padding: 12px;
+  }
+
+  h1 {
+    font-size: 1.75rem;
+  }
+
+  .player-card {
+    width: min(88vw, 360px);
+    padding: 18px;
+    border-radius: 20px;
+  }
+
+  .content {
+    gap: 8px;
+    min-height: 0;
+  }
+
+  #thumb {
+    width: 44%;
+    border-radius: 14px;
+  }
+
+  #title {
+    font-size: 1rem;
+    -webkit-line-clamp: 1;
+  }
+
+  #artist {
+    font-size: 0.85rem;
+    -webkit-line-clamp: 1;
+  }
+
+  #status {
+    margin-top: 0;
+    font-size: 0.75rem;
+  }
+
+  .progress-wrap {
+    margin-top: 2px;
+    gap: 3px;
+  }
+
+  .controls {
+    flex-shrink: 0;
+    gap: 14px;
+    padding-top: 4px;
+  }
+
+  #play {
+    font-size: 1.75rem;
+  }
+
+  .volume {
+    font-size: 1rem;
+  }
+
+  input[type="range"] {
+    width: 80px;
+  }
+}

@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>📻 Random Radio</title>
+  <link rel="stylesheet" href="/style.css">
+  <link rel="icon" type="image/x-icon" href="/favicon.ico">
+</head>
+<body>
+  <div class="player-wrapper">
+    <h1>Random Radio</h1>
+
+    <div class="player-card">
+      <div class="bg-blur" id="bg-blur"></div>
+
+      <div class="listeners-badge" id="listeners-badge" title="Active listeners" hidden>
+        <span aria-hidden="true">🎧</span>
+        <span id="listeners-count">0</span>
+      </div>
+
+      <button class="eq-toggle" id="eq-toggle" type="button" title="Equalizer" aria-expanded="false">
+        🎚️
+      </button>
+
+      <div class="eq-popover" id="eq-popover" hidden>
+        <div class="eq-header">
+          <span>Equalizer</span>
+          <button class="eq-reset" id="eq-reset" type="button">Reset</button>
+        </div>
+
+        <div class="eq-presets" id="eq-presets">
+          <button type="button" data-preset="flat">Flat</button>
+          <button type="button" data-preset="bass">Bass</button>
+          <button type="button" data-preset="vocal">Vocal</button>
+          <button type="button" data-preset="bright">Bright</button>
+        </div>
+
+        <div class="eq-bands">
+          <label class="eq-band">
+            <span class="eq-label">Bass</span>
+            <input id="eq-low" type="range" min="-12" max="12" step="1" value="0">
+            <span class="eq-val" id="eq-low-val">0 dB</span>
+          </label>
+
+          <label class="eq-band">
+            <span class="eq-label">Mid</span>
+            <input id="eq-mid" type="range" min="-12" max="12" step="1" value="0">
+            <span class="eq-val" id="eq-mid-val">0 dB</span>
+          </label>
+
+          <label class="eq-band">
+            <span class="eq-label">Treble</span>
+            <input id="eq-high" type="range" min="-12" max="12" step="1" value="0">
+            <span class="eq-val" id="eq-high-val">0 dB</span>
+          </label>
+        </div>
+      </div>
+
+
+      <div class="content">
+
+        <img id="thumb" alt="Track cover">
+
+        <div class="track-info">
+          <div id="title">Loading...</div>
+          <div id="artist"></div>
+        </div>
+        <div id="status"></div>
+
+      </div>
+
+      <div class="progress-wrap" id="progress-wrap" hidden>
+        <div class="progress-bar">
+          <div class="progress-fill" id="progress-fill"></div>
+        </div>
+        <div class="progress-times">
+          <span id="time-elapsed">0:00</span>
+          <span id="time-duration">0:00</span>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button id="play">▶️</button>
+        <label class="volume">
+          <span id="volume-icon">🔊</span>
+          <input id="volume" type="range" min="0" max="100" value="100" step="10" aria-label="Volume">
+        </label>
+      </div>
+
+      <audio id="audio" preload="auto" crossorigin="anonymous"></audio>
+    </div>
+
+    <section class="history-section" id="history-section" aria-label="History" hidden>
+      <div class="history-title-header">Played recently</div>
+      <ul class="history-list" id="history-list"></ul>
+    </section>
+
+  </div>
+
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>

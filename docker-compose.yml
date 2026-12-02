@@ -1,0 +1,35 @@
+services:
+  fetcher:
+    build:
+      context: ./fetcher
+      dockerfile: Dockerfile
+    environment:
+      YM_TOKEN: ${YM_TOKEN}
+      BITRATE_KBPS: ${BITRATE_KBPS:-192}
+      FETCHER_SOCKET: /sockets/fetcher.sock
+      TEMP_DIR: /shared/tmp
+    volumes:
+      - fetcher-socket:/sockets
+      - shared-files:/shared/tmp
+    restart: unless-stopped
+
+  api:
+    build:
+      context: .
+      dockerfile: api/Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      PORT: "8000"
+      WEB_DIR: /app/web
+      FETCHER_SOCKET: /sockets/fetcher.sock
+    volumes:
+      - fetcher-socket:/sockets
+      - shared-files:/shared/tmp
+    depends_on:
+      - fetcher
+    restart: unless-stopped
+
+volumes:
+  fetcher-socket:
+  shared-files:

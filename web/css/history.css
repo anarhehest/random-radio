@@ -1,0 +1,130 @@
+.history-section {
+  width: min(90vw, 400px);
+  max-height: 220px;
+  padding: 14px;
+  border-radius: 20px;
+  background: #ffffff08;
+  backdrop-filter: blur(12px);
+  border: 1px solid #ffffff12;
+  box-shadow: 0 8px 32px #0006;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.history-section[hidden] {
+  display: none;
+}
+
+.history-title-header {
+  padding: 0 4px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+  color: #ffffff66;
+  flex-shrink: 0;
+}
+
+.history-list {
+  list-style: none;
+  margin: 0;
+  padding: 0 4px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #ffffff26 transparent;
+}
+
+.history-list::-webkit-scrollbar {
+  width: 4px;
+}
+
+.history-list::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.history-list::-webkit-scrollbar-thumb {
+  background: #ffffff26;
+  border-radius: 999px;
+}
+
+.history-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px 8px;
+  border-radius: 12px;
+  background: #ffffff06;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s;
+}
+
+
+.history-item:hover {
+  background: #ffffff12;
+}
+
+.history-item:active {
+  transform: scale(0.98);
+}
+
+.history-cover {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  object-fit: cover;
+  background: #ffffff14;
+  flex-shrink: 0;
+}
+
+.history-meta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.history-track-title {
+  font-size: 0.86rem;
+  font-weight: 600;
+  color: #ffffffe6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.history-track-artist {
+  font-size: 0.76rem;
+  color: #ffffff8c;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@media (max-width: 600px) {
+  .history-section {
+    width: min(88vw, 360px);
+    max-height: 240px;
+  }
+}
+
+.history-item--new {
+  animation: historySlideIn 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes historySlideIn {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
