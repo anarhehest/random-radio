@@ -1,9 +1,10 @@
-# fetcher/src/fetcher/server.py
 import asyncio
 import json
 import os
 import random
+import shutil
 import struct
+import signal
 import sys
 import tempfile
 import time
@@ -17,6 +18,52 @@ TEMP_DIR = os.getenv("TEMP_DIR", "/tmp")
 SOCKET_PATH = os.getenv("FETCHER_SOCKET", "/tmp/random-radio-fetcher.sock")
 LIKES_TTL_SEC = int(os.getenv("LIKES_TTL_SEC", "600"))
 HISTORY_LIMIT = 20
+
+
+async def normalize_audio(path: str, bitrate_kbps: int) -> str:
+    if not shutil.which("ffmpeg"):
+        raise RuntimeError("ffmpeg binary not found in PATH")
+
+    fd, out_path = tempfile.mkstemp(prefix="rr_norm_", suffix=".mp3", dir=TEMP_DIR)
+    os.close(fd)
+
+    cmd = [
+        "ffmpeg",
+        "-y",
+        "-hide_banner",
+        "-loglevel",
+        "error",
+        "-i",
+        path,
+        "-vn",
+        "-map_metadata",
+        "-1",
+        "-af",
+        "loudnorm=I=-14:TP=-1.5:LRA=11",
+        "-ar",
+        "44100",
+        "-ac",
+        "2",
+        "-c:a",
+        "libmp3lame",
+        "-b:a",
+        f"{bitrate_kbps}k",
+        out_path,
+    ]
+
+    proc = await asyncio.create_subprocess_exec(
+        *cmd,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    _, stderr = await proc.communicate()
+
+    if proc.returncode != 0:
+        Path(out_path).unlink(missing_ok=True)
+        err_msg = stderr.decode("utf-8", errors="replace").strip()
+        raise RuntimeError(f"ffmpeg failed (code {proc.returncode}): {err_msg}")
+
+    return out_path
 
 
 class Fetcher:
@@ -37,7 +84,7 @@ class Fetcher:
         likes = await self.client.users_likes_tracks()
         if not likes:
             raise RuntimeError("no liked tracks")
-        self.likes = likes # type: ignore
+        self.likes = likes  # type: ignore
         self.likes_fetched_at = time.time()
 
     async def ensure_likes(self):
@@ -60,19 +107,22 @@ class Fetcher:
         if not download_info:
             raise RuntimeError("couldn't obtain download info")
 
-        exact = [i for i in download_info if i.bitrate_in_kbps == self.target_bitrate]
-        if exact:
-            chosen = next((i for i in exact if i.codec == "mp3"), exact[0])
-        else:
-            chosen = min(download_info, key=lambda x: abs(x.bitrate_in_kbps - self.target_bitrate))
+        chosen = max(download_info, key=lambda x: x.bitrate_in_kbps)
 
-        fd, tmp_path = tempfile.mkstemp(suffix=f".{chosen.codec}", dir=TEMP_DIR)
+        fd, raw_path = tempfile.mkstemp(
+            prefix="rr_raw_", suffix=f".{chosen.codec}", dir=TEMP_DIR
+        )
         os.close(fd)
-        await chosen.download_async(tmp_path)
+
+        try:
+            await chosen.download_async(raw_path)
+            norm_path = await normalize_audio(raw_path, self.target_bitrate)
+        finally:
+            Path(raw_path).unlink(missing_ok=True)
 
         ym_duration_ms = track.duration_ms
         try:
-            audio = File(tmp_path)
+            audio = File(norm_path)
             if audio and audio.info.length > 0:
                 duration_ms = int(audio.info.length * 1000)
             else:
@@ -89,9 +139,9 @@ class Fetcher:
             "title": track.title,
             "artists": [a.name for a in track.artists],
             "cover_uri": track.cover_uri,
-            "file_path": tmp_path,
-            "bitrate_kbps": chosen.bitrate_in_kbps,
-            "codec": chosen.codec,
+            "file_path": norm_path,
+            "bitrate_kbps": self.target_bitrate,
+            "codec": "mp3",
             "duration_ms": duration_ms,
         }
 
@@ -110,7 +160,9 @@ def write_message(writer: asyncio.StreamWriter, payload: dict):
     writer.write(struct.pack(">I", len(body)) + body)
 
 
-async def handle_client(reader: asyncio.StreamReader, writer: asyncio.StreamWriter, fetcher: Fetcher):
+async def handle_client(
+    reader: asyncio.StreamReader, writer: asyncio.StreamWriter, fetcher: Fetcher
+):
     try:
         while True:
             try:
@@ -129,7 +181,9 @@ async def handle_client(reader: asyncio.StreamReader, writer: asyncio.StreamWrit
                 elif action == "ping":
                     write_message(writer, {"ok": True, "data": {"pong": True}})
                 else:
-                    write_message(writer, {"ok": False, "error": f"unknown action: {action}"})
+                    write_message(
+                        writer, {"ok": False, "error": f"unknown action: {action}"}
+                    )
                 await writer.drain()
             except Exception as e:
                 write_message(writer, {"ok": False, "error": str(e)})
@@ -142,9 +196,18 @@ async def handle_client(reader: asyncio.StreamReader, writer: asyncio.StreamWrit
             pass
 
 
-import signal
+def cleanup_temp_dir():
+    tmp = Path(TEMP_DIR)
+    if not tmp.exists():
+        return
+    for pattern in ("rr_raw_*", "rr_norm_*"):
+        for stale in tmp.glob(pattern):
+            stale.unlink(missing_ok=True)
+
 
 async def _run(stop: asyncio.Future):
+    cleanup_temp_dir()
+
     load_dotenv(find_dotenv())
 
     token = os.getenv("YM_TOKEN")
@@ -200,7 +263,9 @@ def main():
             for task in pending:
                 task.cancel()
             if pending:
-                loop.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
+                loop.run_until_complete(
+                    asyncio.gather(*pending, return_exceptions=True)
+                )
         finally:
             loop.close()
 

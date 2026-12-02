@@ -229,7 +229,7 @@ func (s *State) RunLoop(ctx context.Context) {
 }
 
 func (s *State) fetchNextTrack(ctx context.Context) (*Track, error) {
-	fetchCtx, cancel := context.WithTimeout(ctx, 25*time.Second)
+	fetchCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
 	defer cancel()
 
 	meta, err := s.fetcher.GetRandomTrack(fetchCtx)
