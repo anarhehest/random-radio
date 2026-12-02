@@ -28,9 +28,31 @@ type ReactionHub struct {
 }
 
 func NewReactionHub() *ReactionHub {
-	return &ReactionHub{
+	h := &ReactionHub{
 		subscribers: make(map[chan ReactionEvent]struct{}),
 		lastSent:    make(map[string]time.Time),
+	}
+	go h.cleanupLoop()
+	return h
+}
+
+func (h *ReactionHub) cleanupLoop() {
+	ticker := time.NewTicker(15 * time.Second)
+	defer ticker.Stop()
+	for range ticker.C {
+
+		h.cleanup()
+	}
+}
+
+func (h *ReactionHub) cleanup() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	cutoff := time.Now().Add(-10 * time.Second)
+	for k, t := range h.lastSent {
+		if t.Before(cutoff) {
+			delete(h.lastSent, k)
+		}
 	}
 }
 

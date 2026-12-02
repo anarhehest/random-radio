@@ -1,4 +1,4 @@
-.PHONY: up down logs build ps restart
+.PHONY: up down logs build ps restart env clean help
 
 up:
 	docker compose up -d

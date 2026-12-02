@@ -17,7 +17,6 @@ import (
 
 func main() {
 	port := getEnv("PORT", "8000")
-	fetcherDir := getEnv("FETCHER_DIR", "../fetcher")
 	webDir := getEnv("WEB_DIR", "../web")
 	socketPath := getEnv("FETCHER_SOCKET", "/tmp/random-radio-fetcher.sock")
 
@@ -51,7 +50,7 @@ func main() {
 	}
 
 	go func() {
-		slog.Info("starting http api server", "port", port, "fetcher_dir", fetcherDir, "web_dir", webDir)
+		slog.Info("starting http api server", "port", port, "web_dir", webDir)
 		if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			slog.Error("server error", "error", err)
 			os.Exit(1)

@@ -19,7 +19,6 @@ TEMP_FILE_TTL_SEC = int(os.getenv("TEMP_FILE_TTL_SEC", "3600"))
 TEMP_SWEEP_INTERVAL_SEC = int(os.getenv("TEMP_SWEEP_INTERVAL_SEC", "900"))
 SOCKET_PATH = os.getenv("FETCHER_SOCKET", "/tmp/random-radio-fetcher.sock")
 LIKES_TTL_SEC = int(os.getenv("LIKES_TTL_SEC", "600"))
-HISTORY_LIMIT = 20
 
 
 async def normalize_audio(path: str, bitrate_kbps: int) -> str:
@@ -75,7 +74,6 @@ class Fetcher:
         self.client: ClientAsync | None = None
         self.likes: list = []
         self.likes_fetched_at: float = 0
-        self.history: list[str] = []
 
     async def init(self):
         self.client = ClientAsync(token=self.token)
@@ -94,11 +92,8 @@ class Fetcher:
             await self.refresh_likes()
 
     def _pick(self):
-        recent = set(self.history)
-        candidates = [t for t in self.likes if str(t.track_id) not in recent]
-        if not candidates:
-            candidates = self.likes
-        return random.choice(candidates)
+        # Теперь это честный рандом без фильтрации по истории
+        return random.choice(self.likes)
 
     async def get_random_track(self) -> dict:
         await self.ensure_likes()
@@ -132,10 +127,6 @@ class Fetcher:
                 duration_ms = ym_duration_ms
         except Exception:
             duration_ms = ym_duration_ms
-
-        self.history.append(str(track.id))
-        if len(self.history) > HISTORY_LIMIT:
-            self.history = self.history[-HISTORY_LIMIT:]
 
         return {
             "id": str(track.id),
